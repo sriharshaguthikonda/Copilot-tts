@@ -199,6 +199,87 @@ test("missing background preference still activates the destination", async () =
   assert.equal(await activeId(), r.tabId);
 });
 
+const PROJECT = "https://chatgpt.com/g/g-p-0123456789abcdef0123456789abcdef/project";
+const OTHER_PROJECT = "https://chatgpt.com/g/g-p-fedcba9876543210fedcba9876543210/project";
+const PROJECT_SETTINGS = { ...SETTINGS, background: true, chatgptUrl: PROJECT };
+
+test("reuse only the exact project and leave newer tabs and drafts alone", async () => {
+  await seed(PROJECT_SETTINGS);
+  const blank = await open(PROJECT);
+  const other = await open(OTHER_PROJECT);
+  const home = await open(origins.chatgpt);
+  scenario = "draft";
+  const draft = await open(PROJECT);
+  scenario = "normal";
+  await homePage.bringToFront();
+  const source = await activeId();
+  const r = await send("proj-reuse", "chatgpt");
+  assert.equal(r.state, "sent", r.reason);
+  assert.equal(await activeId(), source);
+  assert.equal(pages("chatgpt").length, 4);
+  assert.deepEqual(await blank.evaluate(() => [window.clicks, window.messages]), [1, [LIT]]);
+  for (const p of [home, other, draft])
+    assert.deepEqual(await p.evaluate(() => [window.fills, window.clicks]), [0, 0]);
+  assert.deepEqual(await draft.locator("[role=textbox] p").allTextContents(), [
+    "First draft line", "Second draft line",
+  ]);
+
+  const second = await send("proj-new", "chatgpt");
+  assert.equal(second.state, "sent", second.reason);
+  assert.equal(target("chatgpt").url(), PROJECT);
+  assert.equal(pages("chatgpt").length, 5);
+  assert.equal(await activeId(), source);
+});
+
+test("invalid ChatGPT destinations stop before opening or filling any tab", async () => {
+  const home = await open(origins.chatgpt);
+  const bad = [
+    "", null, 12, "http://chatgpt.com/", "https://chatgpt.com.example.org/",
+    "https://login@chatgpt.com/", "https://chatgpt.com:8443/", "https://chatgpt.com/auth/login",
+    PROJECT + "/other", PROJECT + "?q=other", PROJECT + "#extra", PROJECT.replace("/project", ""),
+  ];
+  for (const [i, chatgptUrl] of bad.entries()) {
+    await seed({ ...SETTINGS, chatgptUrl });
+    const r = await send("invalid-" + i, "chatgpt");
+    assert.equal(r.state, "blocked", "invalid destination " + i);
+  }
+  assert.equal(ctx.pages().length, 2);
+  assert.equal(await home.evaluate(() => window.fills), 0);
+});
+
+test("a custom GPT landing link opens a new chat at that GPT", async () => {
+  const gpt = origins.chatgpt + "g/g-demo-study";
+  await seed({ ...SETTINGS, chatgptUrl: gpt + "/" });
+  const r = await send("new-gpt", "chatgpt");
+  assert.equal(r.state, "sent", r.reason);
+  assert.equal(target("chatgpt").url(), gpt);
+  assert.deepEqual(await target("chatgpt").evaluate(() => window.messages), [LIT]);
+});
+
+test("an explicitly saved conversation accepts identical new turns but protects a draft", async () => {
+  const url = PROJECT.replace("/project", "/c/01234567-89ab-cdef-0123-456789abcdef");
+  await seed({ ...SETTINGS, chatgptUrl: url });
+  const chat = await open(url);
+  await chat.evaluate(() => {
+    const old = document.createElement("div");
+    old.dataset.messageAuthorRole = "user";
+    old.textContent = "Already here";
+    document.body.append(old);
+  });
+  for (const id of ["first-turn", "second-turn"]) {
+    const r = await send(id, "chatgpt", "Already here");
+    assert.equal(r.state, "sent", r.reason);
+  }
+  assert.equal(await chat.locator("[data-message-author-role=user]").count(), 3);
+  await chat.locator("[role=textbox]").fill("My draft");
+  const blocked = await send("protect-existing", "chatgpt");
+  assert.equal(blocked.state, "blocked");
+  assert.match(blocked.reason, /draft/i);
+  assert.equal(pages("chatgpt").length, 1);
+  assert.equal(await chat.locator("[role=textbox]").innerText(), "My draft");
+  assert.equal(await chat.evaluate(() => window.clicks), 2);
+});
+
 test("repeated message id triggers exactly one send", async () => {
   const [first] = await Promise.all([send("dup1", "chatgpt"), send("dup1", "chatgpt")]);
   assert.equal(first.state, "sent", first.reason);

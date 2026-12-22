@@ -86,16 +86,14 @@
       "[data-message-author-role=user],[data-message-author-role=assistant]," +
         '[data-content-search-unit-key$=":user"],[data-content-search-unit-key$=":assistant"]'
     );
-  const cgEcho = (text) => {
-    const want = norm(text);
-    return [
-      ...document.querySelectorAll(
-        '[data-message-author-role=user],[data-content-search-unit-key$=":user"]'
-      ),
-    ]
-      .filter(vis)
-      .some((el) => readText(el) === want);
-  };
+  const userSelector = '[data-message-author-role=user],[data-content-search-unit-key$=":user"]';
+  // Some layouts put both markers on nested elements in a single turn.
+  const cgUserNodes = () =>
+    [...document.querySelectorAll(userSelector)].filter((el) => !el.querySelector(userSelector));
+  const cgEcho = (text, previous) =>
+    cgUserNodes().slice(previous.length).some(
+      (el) => !previous.includes(el) && vis(el) && readText(el) === norm(text)
+    );
 
   // ---------- DeepSeek ----------
   const dsEditor = () => {
@@ -160,11 +158,15 @@
   const historyPresent = () => (isChatGPT() ? cgHistory() : dsHistory());
   const streaming = () => (isChatGPT() ? cgStop() : dsStop());
   const chatEditor = () => (isChatGPT() ? cgEditor() : dsEditor());
-  const home = () => location.href === location.origin + "/";
-  const freshBlankCheck = () => {
-    if (!home()) return { ok: false, reason: "Open a new chat or sign in first." };
-    if (historyPresent() || streaming())
+  const atDestination = (target) =>
+    location.href === (isChatGPT() ? target?.url : location.origin + "/");
+  const checkEditor = (target) => {
+    if (!atDestination(target)) return { ok: false, reason: "The chat destination changed." };
+    const continuing = isChatGPT() && target.kind === "chat";
+    if (streaming() || (!continuing && historyPresent()))
       return { ok: false, reason: "A conversation is already in progress." };
+    if (continuing && (!cgUserNodes().some(vis) || visible('[data-testid="thread-loading"]').length))
+      return { ok: false, wait: true, reason: "The saved conversation has not loaded." };
     if (attachmentPresent()) return { ok: false, reason: "The chat contains an attachment." };
     const ed = chatEditor();
     if (!ed.ok) return ed;
@@ -182,8 +184,8 @@
     }
   };
 
-  const runSend = async (text) => {
-    const pre = freshBlankCheck();
+  const runSend = async (text, target) => {
+    const pre = checkEditor(target);
     if (!pre.ok) return { state: "blocked", reason: pre.reason };
     const editor = pre.el;
     if (!input?.setTextInInput || !text.trim())
@@ -197,11 +199,17 @@
     // Focusing can restore a saved draft or remount the editor.
     editor.focus({ preventScroll: true });
     await sleep(0);
-    const focused = freshBlankCheck();
+    const focused = checkEditor(target);
     if (!focused.ok || focused.el !== editor || focused.form !== pre.form)
       return { state: "blocked", reason: focused.reason || "The editor changed before insertion." };
     const want = norm(text);
-    const echoNow = isChatGPT() ? cgEcho : dsEcho;
+    const previous = isChatGPT() ? cgUserNodes() : [];
+    const continuing = target?.kind === "chat";
+    const historyChanged = () => {
+      if (!continuing) return historyPresent();
+      const current = cgUserNodes();
+      return current.length !== previous.length || current.some((el, i) => el !== previous[i]);
+    };
     input.setTextInInput(editor, text);
     await sleep(0);
 
@@ -209,7 +217,7 @@
     while (true) {
       // An editor can submit on input. Once it clears or navigation starts,
       // only watch for the new user message. Never click again.
-      if (!home() || !editor.isConnected || historyPresent() || streaming() || !readEditor(editor))
+      if (!atDestination(target) || !editor.isConnected || historyChanged() || streaming() || !readEditor(editor))
         break;
       const current = chatEditor();
       if (!current.ok || current.el !== editor || current.form !== pre.form || attachmentPresent())
@@ -229,7 +237,10 @@
       await sleep(100);
     }
 
-    const got = await boundedPoll(() => echoNow(text), 6500);
+    const got = await boundedPoll(() => {
+      if (continuing && !atDestination(target)) return false;
+      return isChatGPT() ? cgEcho(text, previous) : dsEcho(text);
+    }, 6500);
     if (got) return { state: "sent", reason: "A matching user message appeared." };
     const cleared = editor.isConnected && !readEditor(editor);
     return {
@@ -240,7 +251,7 @@
     };
   };
 
-  SP.run = async ({ provider, action, text } = {}) => {
+  SP.run = async ({ provider, action, text, target } = {}) => {
     try {
       if (provider === "perplexity" && action === "verify") {
         const got = await boundedPoll(() => pxQuery(text), 4500);
@@ -251,7 +262,7 @@
       if (!(provider === "chatgpt" && isChatGPT()) && !(provider === "deepseek" && isDeepSeek()))
         return { state: "blocked", reason: "The provider tab changed." };
       if (action === "probe") {
-        const check = freshBlankCheck();
+        const check = checkEditor(target);
         return check.ok
           ? { state: "ready", reason: "" }
           : { state: "blocked", wait: !!check.wait, reason: check.reason };
@@ -259,7 +270,7 @@
       if (action === "send" && !SP.busy) {
         SP.busy = true;
         try {
-          return await runSend(text);
+          return await runSend(text, target);
         } finally {
           SP.busy = false;
         }

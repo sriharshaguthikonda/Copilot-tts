@@ -7,7 +7,6 @@ const S = globalThis.SelectionSettings;
 const PROVIDERS = S.providers;
 const PROVIDER_IDS = Object.keys(PROVIDERS);
 const PROVIDER_URLS = {
-  chatgpt: S.origins.chatgpt + "/",
   deepseek: S.origins.deepseek + "/",
   perplexity: S.origins.perplexity + "/search?q=",
 };
@@ -81,18 +80,26 @@ async function injectScripts(tabId) {
 }
 
 // Candidate probes never receive the selected text.
-async function findBlank(windowId, home, provider, id, background, sourceId) {
-  const candidates = await chrome.tabs.query({ windowId, url: home + "*" });
+async function findChatTab(windowId, home, args, background, sourceId) {
+  const candidates = (await chrome.tabs.query({ windowId, url: home + "*" }))
+    .filter((t) => t.url === home);
+  const continuing = args.target?.kind === "chat";
   const usable = candidates
     .filter((t) => !background || (!t.active && t.id !== sourceId))
-    .filter((t) => t.status === "complete" && !t.pendingUrl && !t.discarded && t.url === home)
+    .filter((t) => t.status === "complete" && !t.pendingUrl && !t.discarded)
     .sort((a, b) => b.lastAccessed - a.lastAccessed);
+  // A second copy of a saved conversation can bypass a draft or busy
+  // editor. Never silently open another copy when the chat is already here.
+  if (continuing && candidates.length && (usable.length !== 1 || candidates.length !== 1))
+    return { blocked: "Keep one idle copy of the saved chat open in a separate tab." };
   for (const tab of usable) {
     try {
       const documentId = await injectScripts(tab.id);
-      const probe = await providerRun(tab.id, [documentId], "probe", { provider, id });
+      const probe = await providerRun(tab.id, [documentId], "probe", args);
       if (probe.state === "ready") return { tabId: tab.id, documentId };
+      if (continuing) return { blocked: probe.reason || "Check the saved chat.", tabId: tab.id };
     } catch {
+      if (continuing) return { blocked: "The saved chat changed. Check the tab." };
       /* A closing or navigating tab is not a candidate. */
     }
   }
@@ -154,7 +161,10 @@ async function handleSend(provider, selection, choice, id, mode, { windowId, id:
     });
     await setBadge("pending");
 
-    const home = PROVIDER_URLS[provider];
+    const target = provider === "chatgpt" ? S.chatgptTarget(settings.chatgptUrl) : null;
+    if (provider === "chatgpt" && !target)
+      return await save("blocked", "Choose a valid ChatGPT destination in Options.");
+    const home = target?.url ?? PROVIDER_URLS[provider];
     if (provider === "perplexity") {
       const url = home + encodeURIComponent(text);
       await reserveTab("Checking the search…", settings.background);
@@ -168,21 +178,26 @@ async function handleSend(provider, selection, choice, id, mode, { windowId, id:
       return await save(result.state === "opened" ? "opened" : "unknown", result.reason);
     }
 
-    const existing = await findBlank(windowId, home, provider, id, settings.background, sourceId);
+    const args = { provider, id, target };
+    const existing = await findChatTab(windowId, home, args, settings.background, sourceId);
+    if (existing?.blocked) {
+      tabId = existing.tabId;
+      return await save("blocked", existing.blocked);
+    }
     let documentId = existing?.documentId;
     if (existing) {
       tabId = existing.tabId;
       if (!settings.background) await chrome.tabs.update(tabId, { active: true });
     } else {
-      await reserveTab("Waiting for a new chat…", settings.background);
+      await reserveTab("Waiting for the chat…", settings.background);
       await chrome.tabs.update(tabId, { url: home });
       const tab = await waitComplete(tabId);
       if (!tab || tab.url !== home || tab.windowId !== windowId)
-        return await save("blocked", "Open a new chat or sign in first.");
+        return await save("blocked", "The requested chat did not open. Check the link and sign-in.");
       documentId = await injectScripts(tabId);
       const deadline = Date.now() + 8000;
       while (true) {
-        const probe = await providerRun(tabId, [documentId], "probe", { provider, id });
+        const probe = await providerRun(tabId, [documentId], "probe", args);
         if (probe.state === "ready") break;
         if (!probe.wait || Date.now() >= deadline)
           return await save("blocked", probe.reason || "The chat is unavailable.");
@@ -200,7 +215,7 @@ async function handleSend(provider, selection, choice, id, mode, { windowId, id:
     attempted = true;
     // The provider confirms a new matching message in this same document.
     // There is no second injection or fallback submit after this point.
-    const result = await providerRun(tabId, [documentId], "send", { provider, id, text });
+    const result = await providerRun(tabId, [documentId], "send", { ...args, text });
     return await save(result.state, result.reason);
   } catch {
     const state = attempted ? "unknown" : "blocked";

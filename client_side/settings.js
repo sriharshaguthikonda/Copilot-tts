@@ -17,9 +17,26 @@
     enabled: ["chatgpt", "deepseek", "perplexity"],
     popup: true,
     background: false,
+    chatgptUrl: origins.chatgpt + "/",
     disabledSites: [],
     prompts: [],
   };
+
+  function chatgptTarget(raw) {
+    if (typeof raw !== "string") return null;
+    const value = raw.trim();
+    // Only accept direct links. Reject credentials, redirects, parameters and
+    // dot segments before the URL parser can silently normalize them away.
+    if (!/^https:\/\/chatgpt\.com(?:\/[a-zA-Z0-9_/-]*)?$/.test(value)) return null;
+    const path = new URL(value).pathname.replace(/\/$/, "") || "/";
+    let kind;
+    if (path === "/") kind = "home";
+    else if (/^\/g\/g-p-[A-Za-z0-9_-]+\/project$/.test(path)) kind = "project";
+    else if (/^\/g\/g-(?!p-)[A-Za-z0-9][\w-]*$/.test(path)) kind = "gpt";
+    else if (/^(?:\/g\/g-[A-Za-z0-9][\w-]*)?\/c\/[A-Za-z0-9][\w-]*$/.test(path)) kind = "chat";
+    else return null;
+    return { url: origins.chatgpt + path, kind };
+  }
 
   function normalize(raw) {
     const out = structuredClone(defaults);
@@ -35,6 +52,9 @@
     }
     out.popup = raw.popup !== false;
     out.background = raw.background === true;
+    // Only a missing preference means a regular new chat. A damaged value
+    // must never send a project selection to a different destination.
+    if (Object.hasOwn(raw, "chatgptUrl")) out.chatgptUrl = chatgptTarget(raw.chatgptUrl)?.url ?? "";
     if (Array.isArray(raw.disabledSites)) {
       out.disabledSites = [
         ...new Set(raw.disabledSites.map((s) => String(s).trim().toLowerCase()).filter(Boolean)),
@@ -97,6 +117,7 @@
     save,
     format,
     choices,
+    chatgptTarget,
     providers,
     icons,
     origins,
