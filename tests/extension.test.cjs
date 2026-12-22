@@ -203,6 +203,75 @@ const PROJECT = "https://chatgpt.com/g/g-p-0123456789abcdef0123456789abcdef/proj
 const OTHER_PROJECT = "https://chatgpt.com/g/g-p-fedcba9876543210fedcba9876543210/project";
 const PROJECT_SETTINGS = { ...SETTINGS, background: true, chatgptUrl: PROJECT };
 
+test("dragging on a project sends in a separate tab without disturbing the source", async () => {
+  await seed(PROJECT_SETTINGS);
+  const src = await open(PROJECT);
+  const sourceId = await activeId();
+  await src.evaluate(() => {
+    const m = document.createElement("main");
+    m.style.cssText = "padding:90px; font:22px monospace";
+    m.textContent = "Drag source: alpha beta gamma";
+    document.body.append(m);
+  });
+  const box = await src.locator("main").boundingBox();
+  await src.mouse.move(box.x + 93, box.y + 100);
+  await src.mouse.down();
+  await src.mouse.move(box.x + 520, box.y + 100, { steps: 7 });
+  await src.mouse.up();
+  const selection = await src.evaluate(() => getSelection().toString());
+  assert.equal(selection, "Drag source: alpha beta gamma");
+  const popup = src.locator("#selection-actions");
+  await popup.waitFor();
+  await clickShadowButton(src, "ChatGPT");
+  await popup.waitFor({ state: "detached", timeout: 10000 });
+  assert.equal((await status()).state, "sent");
+  assert.equal(pages("chatgpt").length, 2);
+  const p = target("chatgpt");
+  assert.equal(p.url(), PROJECT);
+  assert.deepEqual(await p.evaluate(() => [window.clicks, window.messages]), [1, [selection]]);
+  assert.deepEqual(await src.evaluate(() => [window.clicks, window.fills]), [0, 0]);
+  assert.equal(await activeId(), sourceId);
+});
+
+test("redirecting to a different project stops before insertion", async () => {
+  await seed(PROJECT_SETTINGS);
+  // A new document navigation lets the offline fixture intercept both URLs.
+  const redirect = (route) => route.fulfill({
+    contentType: "text/html",
+    body: `<script>location.replace(${JSON.stringify(OTHER_PROJECT)})</script>`,
+  });
+  await ctx.route(PROJECT, redirect);
+  try {
+    const r = await send("redirect", "chatgpt");
+    assert.equal(r.state, "blocked");
+    assert.equal(pages("chatgpt").length, 1);
+    const p = target("chatgpt");
+    await p.waitForURL(OTHER_PROJECT, { timeout: 5000 });
+    assert.deepEqual(await p.evaluate(() => [window.fills, window.clicks, window.messages]), [0, 0, []]);
+  } finally {
+    await ctx.unroute(PROJECT, redirect);
+  }
+});
+
+test("a preexisting identical user message never confirms the send", async () => {
+  const chatgptUrl = "https://chatgpt.com/c/01234567-89ab-cdef-0123-456789abcdef";
+  await seed({ ...SETTINGS, background: true, chatgptUrl });
+  scenario = "noecho";
+  const p = await open(chatgptUrl);
+  await p.evaluate((text) => {
+    const m = document.createElement("div");
+    m.dataset.messageAuthorRole = "user";
+    m.style.whiteSpace = "pre-wrap";
+    m.textContent = text;
+    document.body.append(m);
+  }, LIT);
+  await homePage.bringToFront();
+  const r = await send("echo", "chatgpt");
+  assert.equal(r.state, "unknown");
+  assert.equal(await p.evaluate(() => window.clicks), 1);
+  assert.equal(await p.locator("[data-message-author-role=user]").count(), 1);
+});
+
 test("reuse only the exact project and leave newer tabs and drafts alone", async () => {
   await seed(PROJECT_SETTINGS);
   const blank = await open(PROJECT);
