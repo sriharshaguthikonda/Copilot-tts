@@ -90,10 +90,21 @@
   // Some layouts put both markers on nested elements in a single turn.
   const cgUserNodes = () =>
     [...document.querySelectorAll(userSelector)].filter((el) => !el.querySelector(userSelector));
-  const cgEcho = (text, previous) =>
-    cgUserNodes().slice(previous.length).some(
-      (el) => !previous.includes(el) && vis(el) && readText(el) === norm(text)
+  const turnKey = (el) =>
+    el.closest("[data-message-id]")?.dataset.messageId ||
+    el.closest("[data-content-search-unit-key]")?.dataset.contentSearchUnitKey ||
+    el;
+  const cgEcho = (text, previousKeys) => {
+    // Loading older messages can increase the count and replace DOM nodes.
+    // Confirm only a new user turn after the last one we saw before entry.
+    const turns = cgUserNodes();
+    const keys = turns.map(turnKey);
+    const last = previousKeys.length ? keys.lastIndexOf(previousKeys.at(-1)) : -1;
+    if (previousKeys.length && last === -1) return false;
+    return turns.some((el, i) =>
+      i > last && !previousKeys.includes(keys[i]) && vis(el) && readText(el) === norm(text)
     );
+  };
 
   // ---------- DeepSeek ----------
   const dsEditor = () => {
@@ -204,6 +215,7 @@
       return { state: "blocked", reason: focused.reason || "The editor changed before insertion." };
     const want = norm(text);
     const previous = isChatGPT() ? cgUserNodes() : [];
+    const previousKeys = previous.map(turnKey);
     const continuing = target?.kind === "chat";
     const historyChanged = () => {
       if (!continuing) return historyPresent();
@@ -239,7 +251,7 @@
 
     const got = await boundedPoll(() => {
       if (continuing && !atDestination(target)) return false;
-      return isChatGPT() ? cgEcho(text, previous) : dsEcho(text);
+      return isChatGPT() ? cgEcho(text, previousKeys) : dsEcho(text);
     }, 6500);
     if (got) return { state: "sent", reason: "A matching user message appeared." };
     const cleared = editor.isConnected && !readEditor(editor);

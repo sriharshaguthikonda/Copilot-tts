@@ -272,6 +272,28 @@ test("a preexisting identical user message never confirms the send", async () =>
   assert.equal(await p.locator("[data-message-author-role=user]").count(), 1);
 });
 
+test("loading older history and rebuilding the last matching turn cannot confirm a send", async () => {
+  const chatgptUrl = origins.chatgpt + "c/saved-chat";
+  await seed({ ...SETTINGS, chatgptUrl });
+  const p = await open(chatgptUrl);
+  await p.evaluate(() => {
+    const last = document.createElement("div");
+    last.dataset.messageAuthorRole = "user";
+    last.dataset.messageId = "last";
+    last.textContent = "same";
+    document.body.append(last);
+    document.querySelector("[role=textbox]").addEventListener("input", () => {
+      const older = last.cloneNode(true);
+      older.dataset.messageId = "older";
+      older.textContent = "first";
+      last.replaceWith(older, last.cloneNode(true));
+    }, { once: true });
+  });
+  const r = await send("rebuilt", "chatgpt", "same");
+  assert.equal(await p.evaluate(() => window.clicks), 0);
+  assert.equal(r.state, "unknown");
+});
+
 test("reuse only the exact project and leave newer tabs and drafts alone", async () => {
   await seed(PROJECT_SETTINGS);
   const blank = await open(PROJECT);
