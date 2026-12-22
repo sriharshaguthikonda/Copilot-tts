@@ -1,15 +1,19 @@
-<!DOCTYPE html>
-<html>
-<head>
-    <title>Search Perplexity AI</title>
-    <style>
-        body { font-family: Arial, sans-serif; padding: 10px; }
-        #searchButton { padding: 5px 10px; background: #4A90E2; color: white; border: none; cursor: pointer; }
-    </style>
-</head>
-<body>
-    <p id="selectedText"></p>
-    <button id="searchButton">Search Perplexity AI</button>
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Selection search</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <main>
+      <h1>Selection search</h1>
+      <p id="status" role="status">Select text on a page and choose a provider.</p>
+      <p id="reason" class="reason"></p>
+      <button id="focus" type="button" hidden>View provider tab</button>
+      <button id="options" type="button">Options</button>
+    </main>
+    <script src="settings.js"></script>
     <script src="popup.js"></script>
-</body>
+  </body>
 </html>

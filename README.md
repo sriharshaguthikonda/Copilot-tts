@@ -1,0 +1,35 @@
+# Selection search
+
+Load [client_side](client_side) as an unpacked extension in Chrome or Edge. If that folder is already loaded, reload the extension and refresh any page that was open during the update. No build step is needed.
+
+Drag over text on a page, then choose **Perplexity**, **ChatGPT** or **DeepSeek**. The answer stays in the provider tab. Selecting text alone sends nothing.
+
+Open **Options** from the extension toolbar to choose what a click sends.
+
+| Mode | What goes to the provider |
+| --- | --- |
+| NICE + selection | The original NICE question followed by your selection. This is the default. |
+| Selection only | The selected text on its own. |
+| Choose each time | Pick the NICE question, the selection alone or a saved instruction after choosing the provider. Escape cancels. |
+
+Under **Choose each time**, name a custom prompt and enter its instructions. The preview shows how a sample selection will be appended. You can also change the order of the providers, hide individual providers or turn off the floating popup globally or by site. Click **Save settings**. The right-click menu still works with the popup turned off.
+
+## Checking delivery
+
+Open the extension toolbar for details. **Sent** means a matching new user message appeared. **Search opened** means the Perplexity page showed the query. Neither guarantees an answer. **Not sent** means the extension stopped before submission. **Check provider tab** means delivery is uncertain. Check the tab before starting another action.
+
+If the selection ends with a line break, the ChatGPT editor may treat it as a send command. The extension stops before pasting and asks you to select the text without that final line break. Line breaks inside the selection are preserved.
+
+Only send text you are comfortable sharing with the chosen provider. Perplexity puts the query in the URL, where it may remain in your browser history. Preferences and custom instructions are stored locally. The extension does not save selections in its settings.
+
+## Development
+
+Run the offline tests with Node.js 22 and Playwright. The tests load the real extension in a temporary Chromium profile and intercept the provider pages.
+
+```sh
+npm ci
+npx playwright install chromium
+npm test
+```
+
+See the [delivery plan and verification notes](docs/plans/selection-and-send.md) and [reuse inventory](docs/Research/landscape.yaml). The two files in [client_side/vendor](client_side/vendor) are unchanged copies from Prompt Queue at `7be9ac5180c1`. Update the generated Driftwatch bundle at its source and copy it back with its matching ChatGPT pack. The provider icons come from the original extension.

@@ -1,0 +1,123 @@
+meta:
+  updated: '2026-12-20'
+  brief: ../plans/selection-and-send.md
+  verified_key: "Source means code inspected. Only a live trial can settle adoption."
+  scope: "Selection popup, named prompts, safe tab routing and delivery checks in the existing Chrome extension."
+gate_runs:
+  - date: '2026-12-20'
+    question: "Can existing browser tools send a selection to one chosen provider, keep drafts intact and show when delivery is uncertain?"
+    surfaces: [local-repos, github-repos, github-code, github-issues, github-prs, forks, npm, hacker-news, firefox-addons, ecosyste.ms, patent-fast, web]
+    vocabulary:
+      - "User: send selected text to AI browser extension"
+      - "UI: floating selection toolbar prompt templates"
+      - "Builder: browser extension contenteditable insertText send-button"
+      - "Editor: ProseMirror paste plain text, native textarea setter"
+      - "Navigation: reuse search tab context menu selected text"
+      - "Infrastructure: Chrome extension options storage saved prompts"
+      - "Adjacent: custom search engines selection URL placeholders"
+      - "Automation: wait for composer ready prevent duplicate submission"
+    search_rounds:
+      - "Selected text AI extension, prompt-textarea + send-button, contenteditable chatgpt send, selected text prompt extension."
+      - "Context search custom extension, selection toolbar prompt, ProseMirror insertText, duplicate send composer, openOptionsPage prompt template."
+      - "Highlight ask browser extension, selectionText URLSearchParams contextMenus, selectedText promptTemplate chrome.storage, isContentEditable send-button."
+    saturated: true
+    new_classes_in_last_round: "None for the agreed provider-tab flow. The last pass repeated URL navigation, editor input, menu commands and stored templates."
+    citations_discarded_non_200: 1
+    limits: "One ecosyste.ms repository query returned HTTP 402 and was excluded. Topic lookup succeeded. Five repo pages, seven pinned public source files and four Chrome references returned HTTP 200. No live send was performed."
+    verdict: investigate-first
+    answer: >
+      Try the local input helper and Driftwatch before adding any new delivery machinery.
+      Existing projects demonstrate prompt presets, URL routing or editor insertion. No inspected path
+      establishes that our three providers preserve drafts and confirm the intended action after a site change.
+      Verify actual behavior, provenance and terms before copying anything. Keep third-party examples as design references.
+    reconsider: "Recheck earlier if a site changes or a candidate fails the browser trials."
+candidates:
+  - id: prompt-queue
+    local_snapshot: "Prompt-queue@7be9ac5180c1"
+    paths: [content-input.js, vendor/driftwatch.js, vendor/driftwatch-pack-chatgpt.json, popup-send-settings.js]
+    verified: source
+    relevance: direct
+    reusable: "Text entry and readback for rich editors and native fields. The ChatGPT v2 rules locate the form, editor, Send and Stop. Resolve rules separately from the decision to click."
+    gaps: "The helper replaces content and strips terminal line breaks for rich editors. Guard drafts before entry, verify exact readback and do not assume a DeepSeek pack. Use the upstream build for the generated engine."
+    recheck_after: '2027-01-20'
+  - id: ophel
+    local_snapshot: "ophel@f1b0ae5cd719"
+    paths: [src/adapters/deepseek.ts, src/components/prompts/PromptEditorDialog.tsx]
+    licence: "GPL-3.0 text in LICENSE"
+    verified: source
+    relevance: direct
+    reusable: "DeepSeek textbox candidates, native value setter, input event and saved prompt preview flow."
+    gaps: "Insertion does not establish acceptance. Do not import the React shell. Check terms if considering any source reuse."
+    recheck_after: '2027-01-20'
+  - id: rightclickgpt
+    url: https://github.com/eimexdev/RightClickGPT
+    stars: 2
+    last_push: '2026-07-16'
+    archived: false
+    licence: Apache-2.0
+    evidence:
+      - https://raw.githubusercontent.com/eimexdev/RightClickGPT/087b201e99cb361cb6d5d11ba29695c5254c5d0f/options.js
+      - https://raw.githubusercontent.com/eimexdev/RightClickGPT/087b201e99cb361cb6d5d11ba29695c5254c5d0f/background.js
+    verified: source
+    relevance: direct
+    what: "Stores named prompts in Options and looks up the selected preset when handling a menu click."
+    reusable: "Use the preset management and validation pattern."
+    gaps: "A prompt passed to a tab does not prove acceptance. Use literal substitution even for dollar sequences."
+    recheck_after: '2027-01-20'
+  - id: ai-buddy
+    url: https://github.com/mnbqwe10/ai_buddy
+    stars: 3
+    last_push: '2026-07-27'
+    archived: false
+    licence: "none detected by GitHub"
+    evidence:
+      - https://raw.githubusercontent.com/mnbqwe10/ai_buddy/81de1dec1c1c4c3436a5b471dac95e2d0adb77d3/src/domain/sendPolicy.ts
+      - https://raw.githubusercontent.com/mnbqwe10/ai_buddy/81de1dec1c1c4c3436a5b471dac95e2d0adb77d3/src/domain/prompt.ts
+    verified: source
+    relevance: direct
+    what: "Separates template rendering from send policy and replaces named fields with a callback."
+    reusable: "Keep prompt formatting separate from the site action. Substitute the selection as plain text once."
+    gaps: "Do not add page titles or other context automatically. Use as a design reference."
+    recheck_after: '2027-01-20'
+  - id: ai-anywhere
+    url: https://github.com/tohmsc/aianywhere
+    stars: 47
+    last_push: '2025-08-24'
+    archived: false
+    licence: "none detected by GitHub"
+    evidence:
+      - https://raw.githubusercontent.com/tohmsc/aianywhere/7ee666e49541e02e3b5898750943c271032a4bf9/background.js
+    verified: source
+    relevance: direct
+    what: "Opens an encoded query for URL tools and sends an input message after loading a tab for others."
+    reusable: "Use distinct handling for a search URL and a web editor."
+    gaps: "Page load does not imply editor readiness or delivery."
+    recheck_after: '2027-01-20'
+  - id: ai-context-bridge
+    url: https://github.com/mamatvaj/ai-context-bridge
+    stars: 0
+    last_push: '2026-03-29'
+    archived: false
+    licence: "none detected by GitHub"
+    evidence:
+      - https://raw.githubusercontent.com/mamatvaj/ai-context-bridge/4929ec1c01bfcf4d6715ffea9edfcda9533defec/injectors/chatgpt.js
+    verified: source
+    relevance: partial
+    what: "Uses a native setter on textareas and a separate insertion branch on editable elements."
+    reusable: "Check both editor kinds and compare final text."
+    gaps: "Clearing existing text is unsafe for drafts. A visible string alone is insufficient evidence."
+    recheck_after: '2027-01-20'
+  - id: dichrome
+    url: https://github.com/SillySerpent/Dichrome
+    stars: 17
+    last_push: '2026-10-24'
+    archived: false
+    licence: Apache-2.0
+    evidence:
+      - https://raw.githubusercontent.com/SillySerpent/Dichrome/8fac1617d1352f62ecf1e32f3ccc8afe690946b6/background/runtime/fresh-conversation-url.js
+    verified: source
+    relevance: adjacent
+    what: "Distinguishes an existing conversation URL from a new chat on allowed hosts."
+    reusable: "Treat a fresh chat and a follow-up as separate choices."
+    gaps: "The route helper alone cannot protect a draft or identify the correct reply. Project and panel features are unnecessary here."
+    recheck_after: '2027-01-20'

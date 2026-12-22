@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Selection settings</title>
+    <link rel="stylesheet" href="options.css" />
+  </head>
+  <body>
+    <main class="wrap">
+      <header>
+        <div>
+          <h1>Selection settings</h1>
+          <p>Choose what to send when you select text and click a provider.</p>
+        </div>
+        <div class="save-area">
+          <span id="status" role="status" aria-live="polite"></span>
+          <button id="save" class="btn primary" type="button">Save settings</button>
+        </div>
+      </header>
+
+      <section class="card" aria-labelledby="h-mode">
+        <h2 id="h-mode">What to send</h2>
+        <fieldset class="modes">
+          <legend class="sr-only">Format mode</legend>
+          <label><input type="radio" name="mode" value="nice" /> NICE + selection</label>
+          <label><input type="radio" name="mode" value="raw" /> Selection only</label>
+          <label><input type="radio" name="mode" value="ask" /> Choose each time</label>
+        </fieldset>
+        <div class="preview">
+          <span class="plabel">Prompt preview</span>
+          <select id="askChoice" hidden aria-label="Prompt to preview"></select>
+          <pre id="sample" tabindex="0"></pre>
+        </div>
+      </section>
+
+      <section class="card" id="promptsCard" hidden aria-labelledby="h-prompts">
+        <h2 id="h-prompts">Custom prompts</h2>
+        <p class="hint">Each instruction appears before the selected text.</p>
+        <ul id="promptList" class="plist"></ul>
+        <form id="promptForm" class="pform">
+          <div class="frow">
+            <label
+              >Name <input type="text" id="pName" placeholder="Explain" maxlength="60" required
+            /></label>
+            <label
+              >Instruction
+              <textarea
+                id="pText"
+                placeholder="Explain this in plain English."
+                rows="2"
+                maxlength="2000"
+                required
+              ></textarea>
+            </label>
+          </div>
+          <button type="submit" id="pAdd" class="btn">Add prompt</button>
+          <button type="button" id="pCancel" class="btn ghost" hidden>Cancel edit</button>
+        </form>
+      </section>
+
+      <section class="card" aria-labelledby="h-prov">
+        <h2 id="h-prov">Providers</h2>
+        <p class="hint">Set the button order and keep at least one provider enabled.</p>
+        <ul id="provList" class="plist"></ul>
+      </section>
+
+      <section class="card" aria-labelledby="h-pop">
+        <h2 id="h-pop">Selection popup</h2>
+        <p class="hint">You can still right-click selected text when the popup is off.</p>
+        <label class="switch"><input type="checkbox" id="popupOn" /> Show popup on text selection</label>
+        <div class="siteadd">
+          <label for="siteInput">Hide the popup on these sites</label>
+          <div class="row">
+            <input id="siteInput" type="text" placeholder="example.com" /><button
+              id="siteAdd"
+              class="btn"
+              type="button"
+            >
+              Add
+            </button>
+          </div>
+        </div>
+        <ul id="siteList" class="slist"></ul>
+      </section>
+
+      <footer>
+        Settings stay on this device. Perplexity searches may appear in your browser history.
+      </footer>
+    </main>
+    <script src="settings.js"></script>
+    <script src="options.js"></script>
+  </body>
+</html>
