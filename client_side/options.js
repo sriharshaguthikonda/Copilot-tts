@@ -178,6 +178,9 @@
     $("popupOn").addEventListener("change", (e) => {
       s.popup = e.target.checked;
     });
+    $("background").addEventListener("change", (e) => {
+      s.background = e.target.checked;
+    });
     const addSite = () => {
       const input = $("siteInput").value.trim();
       let v;
@@ -225,6 +228,7 @@
     const r = document.querySelector('input[name="mode"][value="' + s.mode + '"]');
     if (r) r.checked = true;
     $("popupOn").checked = s.popup;
+    $("background").checked = s.background;
   }
 
   async function init() {

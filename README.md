@@ -14,6 +14,10 @@ Open **Options** from the extension toolbar to choose what a click sends.
 
 Under **Choose each time**, name a custom prompt and enter its instructions. The preview shows how a sample selection will be appended. You can also change the order of the providers, hide individual providers or turn off the floating popup globally or by site. Click **Save settings**. The right-click menu still works with the popup turned off.
 
+## Keep reading while a provider opens
+
+In **Options → Provider tabs**, check **Send in the background and stay on this tab** and save. This applies to both the selection popup and the right-click menu. The extension skips the source tab and active tabs when looking for a chat to reuse. Open the extension and click **View provider tab** when you want to switch. Leave the box unchecked to switch immediately.
+
 ## Checking delivery
 
 Open the extension toolbar for details. **Sent** means a matching new user message appeared. **Search opened** means the Perplexity page showed the query. Neither guarantees an answer. **Not sent** means the extension stopped before submission. **Check provider tab** means delivery is uncertain. Check the tab before starting another action.

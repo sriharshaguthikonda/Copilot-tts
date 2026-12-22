@@ -34,6 +34,8 @@ test("options settings persist across reload", async (t) => {
   const p = await ctx.newPage();
   await p.goto(`chrome-extension://${id}/options.html`);
   await p.waitForSelector("#provList li");
+  assert.equal(await p.isChecked("#background"), false);
+  await p.check("#background");
   await p.check('input[value="ask"]');
   const NAME = "unit-prompt",
     TEXT = "Reply with the exact token ZULU-42 and nothing else.";
@@ -57,6 +59,7 @@ test("options settings persist across reload", async (t) => {
   await p.reload();
   const items = p.locator("#promptList li");
   await items.first().waitFor({ timeout: 8000 });
+  assert.equal(await p.isChecked("#background"), true);
   assert.ok((await items.count()) >= 1, "prompt list renders after reload");
   assert.ok((await items.allTextContents()).some((x) => x.includes(NAME)));
   const s = await p.evaluate(() => chrome.storage.local.get("settings").then((r) => r.settings));

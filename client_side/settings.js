@@ -16,6 +16,7 @@
     order: ["perplexity", "chatgpt", "deepseek"],
     enabled: ["chatgpt", "deepseek", "perplexity"],
     popup: true,
+    background: false,
     disabledSites: [],
     prompts: [],
   };
@@ -33,6 +34,7 @@
       if (en.length) out.enabled = en;
     }
     out.popup = raw.popup !== false;
+    out.background = raw.background === true;
     if (Array.isArray(raw.disabledSites)) {
       out.disabledSites = [
         ...new Set(raw.disabledSites.map((s) => String(s).trim().toLowerCase()).filter(Boolean)),

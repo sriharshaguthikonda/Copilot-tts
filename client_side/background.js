@@ -81,9 +81,10 @@ async function injectScripts(tabId) {
 }
 
 // Candidate probes never receive the selected text.
-async function findBlank(windowId, home, provider, id) {
+async function findBlank(windowId, home, provider, id, background, sourceId) {
   const candidates = await chrome.tabs.query({ windowId, url: home + "*" });
   const usable = candidates
+    .filter((t) => !background || (!t.active && t.id !== sourceId))
     .filter((t) => t.status === "complete" && !t.pendingUrl && !t.discarded && t.url === home)
     .sort((a, b) => b.lastAccessed - a.lastAccessed);
   for (const tab of usable) {
@@ -98,7 +99,7 @@ async function findBlank(windowId, home, provider, id) {
   return null;
 }
 
-async function handleSend(provider, selection, choice, id, mode, windowId) {
+async function handleSend(provider, selection, choice, id, mode, { windowId, id: sourceId }) {
   if (inFlight)
     return inFlight === id
       ? { state: "unknown", reason: "This action is already in progress." }
@@ -122,8 +123,8 @@ async function handleSend(provider, selection, choice, id, mode, windowId) {
   }
   // Associate the empty destination with this action before navigating. In
   // particular, Perplexity receives the prompt in the very first request.
-  async function reserveTab(reason) {
-    tabId = (await chrome.tabs.create({ windowId, url: "about:blank", active: true })).id;
+  async function reserveTab(reason, background) {
+    tabId = (await chrome.tabs.create({ windowId, url: "about:blank", active: !background })).id;
     await save("pending", reason);
     const tab = await chrome.tabs.get(tabId);
     if (tab.windowId !== windowId || (tab.pendingUrl || tab.url) !== "about:blank")
@@ -156,7 +157,7 @@ async function handleSend(provider, selection, choice, id, mode, windowId) {
     const home = PROVIDER_URLS[provider];
     if (provider === "perplexity") {
       const url = home + encodeURIComponent(text);
-      await reserveTab("Checking the search…");
+      await reserveTab("Checking the search…", settings.background);
       attempted = true;
       await chrome.tabs.update(tabId, { url });
       const tab = await waitComplete(tabId);
@@ -167,13 +168,13 @@ async function handleSend(provider, selection, choice, id, mode, windowId) {
       return await save(result.state === "opened" ? "opened" : "unknown", result.reason);
     }
 
-    const existing = await findBlank(windowId, home, provider, id);
+    const existing = await findBlank(windowId, home, provider, id, settings.background, sourceId);
     let documentId = existing?.documentId;
     if (existing) {
       tabId = existing.tabId;
-      await chrome.tabs.update(tabId, { active: true });
+      if (!settings.background) await chrome.tabs.update(tabId, { active: true });
     } else {
-      await reserveTab("Waiting for a new chat…");
+      await reserveTab("Waiting for a new chat…", settings.background);
       await chrome.tabs.update(tabId, { url: home });
       const tab = await waitComplete(tabId);
       if (!tab || tab.url !== home || tab.windowId !== windowId)
@@ -191,7 +192,10 @@ async function handleSend(provider, selection, choice, id, mode, windowId) {
 
     await save("pending", "Checking the editor…");
     const cur = await chrome.tabs.get(tabId);
-    if (cur.url !== home || cur.pendingUrl || cur.windowId !== windowId || cur.status !== "complete")
+    if (
+      cur.url !== home || cur.pendingUrl || cur.windowId !== windowId ||
+      cur.status !== "complete" || (settings.background && cur.active)
+    )
       return await save("blocked", "The provider tab changed.");
     attempted = true;
     // The provider confirms a new matching message in this same document.
@@ -220,7 +224,7 @@ function dispatch({ provider, selection, choice, id, mode }, tab) {
   ) {
     return Promise.resolve({ state: "blocked", reason: "Select text and try again." });
   }
-  return handleSend(provider, selection, choice, id, mode, tab.windowId);
+  return handleSend(provider, selection, choice, id, mode, tab);
 }
 
 chrome.runtime.onMessage.addListener((msg, sender, respond) => {
