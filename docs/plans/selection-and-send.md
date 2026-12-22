@@ -2,6 +2,21 @@
 
 Select text on a page, choose an AI provider and read the answer in its tab. The extension should send the intended prompt once and make it clear when delivery is uncertain.
 
+## ChatGPT destinations and background delivery, 22 December 2026
+
+At `cc56937`, the service worker looked only for the ChatGPT home URL. The page adapter independently required the root path before filling and clicking. Changing the URL in just one file left the other check in place. A read-only inspection of a signed-in project in Edge found one matching composer form, one editable ProseMirror textbox and one Send button. No prompt was submitted.
+
+Extend the existing Options page, tab picker and provider adapter. Keep the [current input and tab routing components](../Research/landscape.yaml) and permissions. Store the destination on this device. Existing installations start at ChatGPT home and switch to the provider tab.
+
+| Choice | Acceptance check |
+| --- | --- |
+| Keep working in the source tab | Create inactive tabs for all three providers. Never activate a reused tab or type into the source. Record tab activation events during the entire action to detect even a brief switch. |
+| Start a chat in a project or custom GPT | Accept a validated ChatGPT link. Reuse only an idle, empty composer at the requested destination. Selecting on the project page must also work. Stop if the page redirects elsewhere before entry. |
+| Continue a specific chat | Only an explicitly selected conversation may have prior messages. Protect drafts, attachments and active replies. An old matching message must never count as confirmation. |
+| Change the default | Allow a pasted URL or an open tab. Let the toolbar save the current ChatGPT page or restore ordinary new chats. Avoid storing page titles or putting real destination IDs in source or fixtures. |
+
+For each increment, exercise the extension against intercepted pages in Chromium. Check both a saved setting and the missing-key upgrade case. Use the toolbar to inspect uncertain sends manually. Never retry after an ambiguous result. To restore the previous behavior, select a regular new chat and disable background delivery.
+
 ## Implementation status, 21 December 2026
 
 Implemented in [client_side](../../client_side). [Installation and use](../../README.md) cover the three modes, custom instructions, provider order, site exclusions and right-click fallback. This is an unpacked build. No signed-in browser profile was changed.
