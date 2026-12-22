@@ -159,6 +159,46 @@ test("a blank chat is reused while a more recent draft stays untouched", async (
   assert.equal(await draft.evaluate(() => window.fills), 0);
 });
 
+const activeId = () =>
+  homePage.evaluate(async () => (await chrome.tabs.query({ active: true, currentWindow: true }))[0].id);
+
+test("background delivery never activates new or reused tabs", async () => {
+  await seed({ ...SETTINGS, background: true });
+  const blank = await open(origins.chatgpt);
+  await homePage.bringToFront();
+  const source = await activeId();
+  await homePage.evaluate(() => {
+    window.activated = [];
+    window.trackActivation = (info) => window.activated.push(info.tabId);
+    chrome.tabs.onActivated.addListener(window.trackActivation);
+  });
+  try {
+    const reuse = await send("bg-reuse", "chatgpt");
+    assert.equal(reuse.state, "sent", reuse.reason);
+    assert.equal(pages("chatgpt").length, 1);
+    assert.deepEqual(await blank.evaluate(() => [window.clicks, window.messages]), [1, [LIT]]);
+    assert.equal(await activeId(), source);
+
+    for (const provider of ["chatgpt", "deepseek", "perplexity"]) {
+      const count = pages(provider).length;
+      const r = await send("bg-new-" + provider, provider, "background check");
+      assert.equal(r.state, provider === "perplexity" ? "opened" : "sent", r.reason);
+      assert.equal(pages(provider).length, count + 1);
+      assert.equal(await activeId(), source);
+    }
+    assert.equal(new URL(target("perplexity").url()).searchParams.get("q"), "background check");
+    assert.deepEqual(await homePage.evaluate(() => window.activated), []);
+  } finally {
+    await homePage.evaluate(() => chrome.tabs.onActivated.removeListener(window.trackActivation));
+  }
+});
+
+test("missing background preference still activates the destination", async () => {
+  const r = await send("fg", "chatgpt");
+  assert.equal(r.state, "sent", r.reason);
+  assert.equal(await activeId(), r.tabId);
+});
+
 test("repeated message id triggers exactly one send", async () => {
   const [first] = await Promise.all([send("dup1", "chatgpt"), send("dup1", "chatgpt")]);
   assert.equal(first.state, "sent", first.reason);
