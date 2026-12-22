@@ -276,6 +276,19 @@ textarea {
 .siteadd input {
   flex: 1;
 }
+.destination {
+  margin: 5px 0 8px;
+  flex-wrap: wrap;
+}
+.destination input {
+  flex: 1 1 280px;
+}
+#chatgptInfo {
+  margin-bottom: 0;
+}
+#chatgptInfo.invalid {
+  color: var(--danger);
+}
 .siteadd label {
   display: block;
   font-size: 12px;

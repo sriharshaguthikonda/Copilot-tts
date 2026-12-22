@@ -1,7 +1,7 @@
 {
     "manifest_version": 3,
     "name": "Fuck copilot",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "description": "Send selected text to Perplexity, ChatGPT or DeepSeek with a prompt of your choice.",
     "options_page": "options.html",
     "permissions": ["contextMenus", "scripting", "activeTab", "tabs", "storage"],

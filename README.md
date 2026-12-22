@@ -14,6 +14,21 @@ Open **Options** from the extension toolbar to choose what a click sends.
 
 Under **Choose each time**, name a custom prompt and enter its instructions. The preview shows how a sample selection will be appended. You can also change the order of the providers, hide individual providers or turn off the floating popup globally or by site. Click **Save settings**. The right-click menu still works with the popup turned off.
 
+## Choose where ChatGPT sends selections
+
+Open a project in ChatGPT, click the extension in the browser toolbar and choose **Use this project as default**. The next ChatGPT selection starts a new chat in that project. The toolbar also lets you pick the current custom GPT or conversation, or **Reset to regular new chat**. These shortcuts save immediately and send nothing.
+
+You can also paste a direct link in **Options → ChatGPT destination** and click **Save settings**. The description under the link shows what will happen.
+
+| ChatGPT page | Result |
+| --- | --- |
+| Regular new chat | Start a fresh conversation outside a project. This is the original default. |
+| Project page ending in `/project` | Start a fresh conversation inside the project. |
+| Custom GPT landing page | Start a fresh conversation with that GPT. |
+| Conversation link containing `/c/` | Add each selection to that specific conversation, including its existing context. |
+
+Use a direct `https://chatgpt.com/` link without a query or fragment. A redirect before entry, an invalid destination or a protected conversation stops the action. For a saved conversation, keep one idle copy open in the source window or let the extension open it. The link is stored locally. Anyone with access to the destination chat or shared project may see what you send.
+
 ## Keep reading while a provider opens
 
 In **Options → Provider tabs**, check **Send in the background and stay on this tab** and save. This applies to both the selection popup and the right-click menu. The extension skips the source tab and active tabs when looking for a chat to reuse. Open the extension and click **View provider tab** when you want to switch. Leave the box unchecked to switch immediately.

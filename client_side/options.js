@@ -149,7 +149,37 @@
     renderSample();
   }
 
+  function renderChatgpt() {
+    const input = $("chatgptUrl");
+    const target = SS.chatgptTarget(input.value);
+    input.setAttribute("aria-invalid", String(!target));
+    $("chatgptInfo").classList.toggle("invalid", !target);
+    $("chatgptInfo").textContent = target ? {
+      home: "Each selection starts a regular new chat.",
+      project: "Each selection starts a new chat in this project.",
+      gpt: "Each selection starts a new chat with this custom GPT.",
+      chat: "Each selection adds a message to this existing conversation.",
+    }[target.kind] : "Use a direct https://chatgpt.com/ link without parameters or a fragment.";
+    return target;
+  }
+
   function bind() {
+    $("chatgptUrl").addEventListener("input", renderChatgpt);
+    $("newChat").addEventListener("click", () => {
+      $("chatgptUrl").value = SS.defaults.chatgptUrl;
+      renderChatgpt();
+    });
+    chrome.storage.onChanged.addListener((changes, area) => {
+      if (area !== "local" || !changes.settings) return;
+      const next = SS.normalize(changes.settings.newValue).chatgptUrl;
+      if (s.chatgptUrl === next) return;
+      // Keep changes made from the toolbar when saving unrelated options.
+      if ($("chatgptUrl").value === s.chatgptUrl) {
+        $("chatgptUrl").value = next;
+        renderChatgpt();
+      }
+      s.chatgptUrl = next;
+    });
     document.querySelectorAll('input[name="mode"]').forEach((r) =>
       r.addEventListener("change", () => {
         s.mode = r.value;
@@ -204,6 +234,12 @@
       }
     });
     $("save").addEventListener("click", async () => {
+      const destination = renderChatgpt();
+      if (!destination) {
+        setStatus("Check the ChatGPT link.");
+        $("chatgptUrl").focus();
+        return;
+      }
       if (s.mode === "ask" && ($("pName").value || $("pText").value)) {
         $("promptForm").requestSubmit();
         if ($("pName").value || $("pText").value) return;
@@ -215,6 +251,8 @@
       const btn = $("save");
       btn.disabled = true;
       try {
+        s.chatgptUrl = destination.url;
+        $("chatgptUrl").value = destination.url;
         await SS.save(s);
         setStatus("Saved");
       } catch {
@@ -229,6 +267,8 @@
     if (r) r.checked = true;
     $("popupOn").checked = s.popup;
     $("background").checked = s.background;
+    $("chatgptUrl").value = s.chatgptUrl;
+    renderChatgpt();
   }
 
   async function init() {

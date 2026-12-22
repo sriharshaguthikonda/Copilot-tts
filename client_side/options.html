@@ -59,6 +59,18 @@
         </form>
       </section>
 
+      <section class="card" aria-labelledby="h-cg">
+        <h2 id="h-cg">ChatGPT destination</h2>
+        <p class="hint">Paste the link to a project, custom GPT or conversation. For a fresh chat in a project, use its page ending in /project.</p>
+        <label class="plabel" for="chatgptUrl">Default ChatGPT link</label>
+        <div class="row destination">
+          <input type="text" id="chatgptUrl" autocomplete="off" spellcheck="false"
+            placeholder="https://chatgpt.com/" aria-describedby="chatgptInfo" />
+          <button type="button" class="btn" id="newChat">Regular new chat</button>
+        </div>
+        <p id="chatgptInfo" class="hint" role="status"></p>
+      </section>
+
       <section class="card" aria-labelledby="h-tabs">
         <h2 id="h-tabs">Provider tabs</h2>
         <label class="switch">

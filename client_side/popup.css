@@ -28,6 +28,11 @@ p {
   color: #b8d8d5;
   overflow-wrap: anywhere;
 }
+section {
+  border-top: 1px solid #31736e;
+  margin-top: 12px;
+  padding-top: 6px;
+}
 button {
   box-sizing: border-box;
   display: block;

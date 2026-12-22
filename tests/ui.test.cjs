@@ -76,6 +76,65 @@ test("options settings persist across reload", async (t) => {
   await p.getByLabel("Delete prompt " + NAME).click();
   assert.equal(await items.count(), 0);
 });
+test("Options validates saved destinations and explains when a chat will be continued", async (t) => {
+  const { ctx, id } = await ctxFor(t);
+  const p = await ctx.newPage();
+  await p.goto(`chrome-extension://${id}/options.html`);
+  await p.waitForSelector("#provList li");
+  const link = p.locator("#chatgptUrl");
+  const info = p.locator("#chatgptInfo");
+  assert.equal(await link.inputValue(), "https://chatgpt.com/");
+  await link.fill("https://example.com/c/another");
+  await p.click("#save");
+  assert.match(await p.locator("#status").innerText(), /link/i);
+  assert.equal(await p.evaluate(async () => (await chrome.storage.local.get("settings")).settings), undefined);
+
+  await link.fill("https://chatgpt.com/g/g-demo123");
+  assert.match(await info.innerText(), /custom GPT/);
+  const chat = "https://chatgpt.com/c/demo-thread";
+  await link.fill(chat);
+  assert.match(await info.innerText(), /existing conversation/);
+  await p.click("#save");
+  await p.getByText("Saved", { exact: true }).waitFor();
+  await p.reload();
+  await p.waitForSelector("#provList li");
+  assert.equal(await link.inputValue(), chat);
+  await p.click("#newChat");
+  await p.click("#save");
+  await p.getByText("Saved", { exact: true }).waitFor();
+  const saved = await p.evaluate(async () => (await chrome.storage.local.get("settings")).settings);
+  assert.equal(saved.chatgptUrl, "https://chatgpt.com/");
+});
+
+test("toolbar saves the current project and resets it without losing other preferences", async (t) => {
+  const { ctx, id } = await ctxFor(t);
+  const base = `chrome-extension://${id}/`;
+  const options = await ctx.newPage();
+  await options.goto(base + "options.html");
+  await options.waitForSelector("#provList li");
+  await options.check("#background");
+  await options.click("#save");
+  await options.getByText("Saved", { exact: true }).waitFor();
+  const url = "https://chatgpt.com/g/g-p-example/project";
+  await ctx.route(url, (r) => r.fulfill({ contentType: "text/html", body: "<main>Project</main>" }));
+  const popup = await ctx.newPage();
+  const project = await ctx.newPage();
+  await project.goto(url);
+  await project.bringToFront();
+  // Run the popup document while the project remains the active tab.
+  await popup.goto(base + "popup.html");
+  await popup.getByText("Use this project as default").waitFor({ timeout: 5000 });
+  await popup.locator("#useTab").evaluate((button) => button.click());
+  await popup.getByText("ChatGPT · New chat in project").waitFor({ timeout: 5000 });
+  const settings = () => popup.evaluate(async () => (await chrome.storage.local.get("settings")).settings);
+  assert.equal((await settings()).chatgptUrl, url);
+  assert.equal(await options.inputValue("#chatgptUrl"), url);
+  await popup.locator("#newChat").evaluate((button) => button.click());
+  await popup.getByText("ChatGPT · Regular new chat").waitFor({ timeout: 5000 });
+  assert.equal((await settings()).chatgptUrl, "https://chatgpt.com/");
+  assert.equal((await settings()).background, true);
+});
+
 test("mouseup selection popup on real drag, disabled via storage", async (t) => {
   const { ctx, id } = await ctxFor(t);
   const p = await ctx.newPage();
